@@ -1,0 +1,79 @@
+# ============================================================
+#  Secrets - KHONG BAO GIO commit cac file nay
+# ============================================================
+.env
+.env.*
+!.env.example
+**/config.local.h
+*.key
+*.pem
+secrets.json
+
+# ============================================================
+#  Python (server)
+# ============================================================
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# ============================================================
+#  PlatformIO / ESP32 firmware (build artifacts)
+# ============================================================
+.pio/
+.piobuild/
+CMakeFiles/
+cmake-build-*/
+*.bin
+*.elf
+*.map
+
+# ============================================================
+#  Databases & logs (runtime, khong can commit)
+# ============================================================
+*.db
+*.sqlite
+*.sqlite3
+*.err
+*.out
+backend*.err
+backend*.out
+
+# ============================================================
+#  LaTeX build artifacts (chi giu .tex, .bib, .pdf, images)
+# ============================================================
+*.aux
+*.bbl
+*.blg
+*.toc
+*.lof
+*.lot
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.synctex(busy)
+*.listing
+*.idx
+*.ilg
+*.ind
+*.nav
+*.snm
+*.vrb
+*.out
+*.bcf
+*.run.xml
+
+# ============================================================
+#  OS / Editor
+# ============================================================
+.DS_Store
+Thumbs.db
+desktop.ini
+ehthumbs.db
+*.swp
+*.swo
+*~

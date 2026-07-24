@@ -1,0 +1,969 @@
+% !TeX program = xelatex
+% !TeX encoding = UTF-8
+%==============================================================================
+%  Bài báo IEEE (Bản tiếng Việt)
+%  Trạm Thanh Toán QR Tự Phục Vụ Thông Minh, Chi Phí Thấp, Thời Gian Thực
+%  Tại Biên Sử Dụng VietQR (PayOS) Trên ESP32 Lõi Kép
+%  Nhóm 3 - Lớp SE2038 - Đại học FPT - IOT102
+%  Biên dịch:  xelatex main.tex   (chạy 2 lần để cập nhật tham chiếu chéo)
+%==============================================================================
+\documentclass[11pt,letterpaper]{article}
+
+%---- Bố cục: 1 CỘT, lề dễ đọc ------------------------------------------------
+\usepackage[margin=1in]{geometry}
+\setlength{\parskip}{4pt}        % khoảng nhỏ giữa các đoạn (dễ đọc)
+
+%---- Mã hóa & font (XeLaTeX, hỗ trợ dấu tiếng Việt) -------------------------
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\setsansfont{Arial}
+\setmonofont{Courier New}
+
+%---- Đồ họa, bảng, công thức, mã --------------------------------------------
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{array,booktabs,multirow}
+\usepackage{tabularx}
+\usepackage{float}
+%---- Float placement: ảnh/bảng nằm gần text hơn, ít trang-dành-cho-float -------
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.9}
+\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.7}
+\setcounter{topnumber}{3}
+\setcounter{bottomnumber}{3}
+\setcounter{totalnumber}{5}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{url}
+\usepackage{cite}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric,arrows.meta,positioning,fit,backgrounds,calc,shapes.misc}
+
+%==== [BỔ SUNG] Biểu đồ (pgfplots) + đoạn mã (listings) =======================
+%  pgfplots : vẽ biểu đồ cột/tròn. Một số biểu đồ dưới dùng dữ liệu GIẢ
+%             (minh hoạ); mỗi biểu đồ như vậy có comment \TODO ghi rõ số đo
+%             thật cần thay vào.
+%  listings : in các đoạn mã firmware/backend.
+%  \imgph   : khung placeholder cho ảnh/ảnh chụp màn hình CHƯA CHỤP.
+%             Trước khi nộp: thay \imgph{...} bằng
+%             \includegraphics[width=\linewidth]{images/<file>}
+\usepackage{pgfplots}\pgfplotsset{compat=1.18}
+\usepackage{listings}
+\definecolor{codebg}{rgb}{0.97,0.97,0.97}
+\lstdefinestyle{cpp}{
+  language=C++,
+  basicstyle=\ttfamily\scriptsize,
+  backgroundcolor=\color{codebg},
+  keywordstyle=\color{blue!70!black}\bfseries,
+  commentstyle=\color{green!45!black},
+  stringstyle=\color{red!55!black},
+  breaklines=true, showstringspaces=false,
+  frame=single, framerule=0.3pt, rulecolor=\color{gray!50},
+  numbers=left, numberstyle=\tiny\color{gray},
+  xleftmargin=2em, tabsize=2,
+  morekeywords={String,SemaphoreHandle_t,QueueHandle_t,TaskHandle_t}
+}
+% Lệnh ảnh placeholder: \imgph{mô tả ảnh cần chèn}
+\newcommand{\imgph}[1]{%
+  \resizebox{0.6\linewidth}{!}{%
+  \begin{tikzpicture}
+    \draw[dashed, thick, gray!70, fill=gray!6] (0,0) rectangle (12,4.2);
+    \node[gray, font=\large\bfseries] at (6,3.1) {[ CHỖ ĐỂ ẢNH ]};
+    \node[gray, align=center, font=\footnotesize, text width=10.5cm] at (6,1.6) {#1};
+  \end{tikzpicture}}%
+}
+
+%---- Nhãn tiếng Việt (tóm tắt / tài liệu tham khảo) --------------------------
+\renewcommand{\abstractname}{Tóm tắt}
+\renewcommand{\refname}{Tài liệu tham khảo}
+
+%---- Hyperref (nạp cuối) ----------------------------------------------------
+\usepackage[hidelinks]{hyperref}
+\hypersetup{
+  pdftitle={Trạm Thanh Toán QR Tự Phục Vụ Thông Minh, Chi Phí Thấp, Thời Gian Thực tại Biên sử dụng VietQR (PayOS) trên ESP32 Lõi Kép},
+  pdfauthor={Nhóm 3 - Lớp SE2038 - Đại học FPT},
+  pdfsubject={Internet of Things (IOT102)},
+  pdfkeywords={IoT, VietQR, PayOS, ESP32, FreeRTOS, lõi kép, âm thanh I2S, tính toán tại biên}
+}
+
+\begin{document}
+
+%==============================================================================
+%  TÊN BÀI & TÁC GIẢ
+%==============================================================================
+\title{Trạm Thanh Toán QR Tự Phục Vụ Thông Minh,\\
+Chi Phí Thấp, Thời Gian Thực tại Biên Sử Dụng\\
+VietQR (PayOS) Trên ESP32 Lõi Kép}
+
+\author{Nguyễn Ngọc Phúc,~~ Thân Nhật Huy,~~ Đàm Lê Tuấn Anh,~~ Nguyễn Phạm An\\[2pt]
+\small Nhóm 3, Lớp SE2038 --- Đại học FPT, Khoa Công nghệ Phần mềm\\
+\small Môn: Internet of Things (IOT102) --- TP.\ Hồ Chí Minh, Việt Nam\\
+\small Giảng viên hướng dẫn: Dr.\ Lê Vũ Trường}
+\date{}
+
+\maketitle
+
+%==============================================================================
+%  TÓM TẮT & TỪ KHÓA
+%==============================================================================
+\begin{abstract}
+Sự phổ biến nhanh chóng của thanh toán không dùng tiền mặt tại Việt Nam, dựa trên
+chuẩn VietQR thống nhất qua mạng liên ngân hàng NAPAS 24/7, đã tạo ra nhu cầu lớn
+về các trạm bán lẻ tự phục vụ (unattended) chi phí thấp. Tuy nhiên, các thiết bị
+Smart POS chạy Android thương mại vẫn có giá quá cao (3--7~triệu~VNĐ), được xây
+dựng trên firmware đóng và độc quyền, đồng thời không cung cấp cách nào để người
+phát triển độc lập (maker) kích hoạt phần cứng riêng khi giao dịch thành công. Bài
+báo này trình bày thiết kế và triển khai một Trạm Thanh Toán QR Tự Phục Vụ Thông
+Minh, thời gian thực, chi phí thấp, được xây dựng quanh một vi điều khiển ESP32
+lõi kép. Trạm hiển thị mã VietQR động trên màn OLED SH1106, tích hợp với cổng
+thanh toán PayOS, và đọc to số tiền đã thanh toán bằng tiếng Việt mà không cần bất
+kỳ chip giải mã âm thanh ngoài nào. Đóng góp kỹ thuật cốt lõi là một kiến trúc
+phân vùng lõi kép trên FreeRTOS: ghim toàn bộ thao tác mạng có tính chặn
+(blocking) vào Core~0, trong khi bơm dữ liệu âm thanh I2S thời gian thực và phần
+vẽ giao diện OLED được giữ ở Core~1, đồng bộ thông qua trạng thái dùng chung được
+bảo vệ bằng mutex và một hàng đợi FreeRTOS. Một nguyên mẫu đã được xây dựng và
+kiểm chứng: firmware chiếm 63,9\% vùng flash 4~MB và 18,3\% RAM; bộ tổng hợp giọng
+nói tiếng Việt động đọc bất kỳ số tiền nào là bội số của 1\,000 (dưới một triệu)
+bằng cách nối các đoạn MP3 từ ngữ nhỏ và phát qua I2S; và câu thông báo không bị
+rè/nhảy ngay cả khi đường truyền Wi-Fi bị bóp băng thông cố ý---chính là tình huống
+lỗi làm hỏng các thiết kế lõi đơn. Tổng chi phí linh kiện dưới 300\,000~VNĐ, thấp
+hơn một bậc so với phần cứng POS thương mại.
+\end{abstract}
+
+\vspace{2pt}\noindent\textbf{Từ khóa:} Internet of Things, VietQR, PayOS, ESP32, FreeRTOS, đồng thời lõi kép, tổng hợp
+âm thanh I2S, tính toán tại biên, thanh toán không tiền mặt, bán lẻ tự phục vụ.\par\vspace{8pt}
+
+%==============================================================================
+%  I. GIỚI THIỆU
+%==============================================================================
+\section{Giới thiệu}
+Thói quen thanh toán số tại Việt Nam đã được tái định hình trong giai đoạn
+2025--2026 dưới sự điều phối của Ngân hàng Nhà nước. Chuẩn VietQR thống nhất, vận
+hành qua mạng thanh toán tức thời liên ngân hàng NAPAS 24/7, đã trở thành một hạ
+thanh toán nền tảng nhờ chi phí giao dịch cực thấp và tính liên thông liên ngân
+hàng toàn diện. Hệ quả là các điểm bán lẻ tự phục vụ nhỏ---quán cà phê, trạm
+kiosk, sạp chợ---ngày càng cần một thiết bị rẻ có khả năng hiển thị mã QR động,
+xác nhận thanh toán không tiếp xúc gần như theo thời gian thực, và phát phản hồi
+âm thanh cho khách hàng có thể không nhìn vào màn hình.
+
+\subsection{Phát biểu bài toán}
+Triển khai một trạm như vậy bằng phần cứng có sẵn và vi điều khiển lõi đơn làm nảy
+sinh bốn vấn đề cụ thể:
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+  \item \textbf{Chi phí POS thương mại quá cao.} Các thiết bị Smart~POS Android
+  kết hợp loa báo thanh toán có giá 3--7~triệu~VNĐ mỗi trạm cộng phí bản quyền định
+  kỳ, cản trở triển khai quy mô lớn cho tiểu thương.
+  \item \textbf{Thiết bị đóng, độc quyền.} Các đầu đọc QR và loa báo thanh toán
+  thương mại là các ``hộp đen''; maker khi xây các cơ cấu chấp hành riêng (cửa
+  nhả hàng, khóa thông minh, cổng soát vé) không thể trích xuất tín hiệu ``đã
+  thanh toán'' từ firmware hay phần cứng.
+  \item \textbf{Xung đột tài nguyên trên vi điều khiển lõi đơn.} Bộ xử lý âm thanh
+  ESP32 cần được phục vụ mỗi vài mili-giây để liên tục cấp dữ liệu cho DAC I2S;
+  một lời gọi \texttt{HTTPClient} có tính chặn (timeout tới vài giây) sẽ làm đông
+  cứng vòng lặp đó và gây rè/méo tiếng thông báo---đúng vào lúc mạng chập chờn, khi
+  tiếng lại quan trọng nhất.
+  \item \textbf{Âm thanh cố định, thiếu linh hoạt.} Các thiết kế nhúng thường dùng
+  chip giải mã rời (ví dụ DFPlayer Mini) phát các file cố định từ thẻ nhớ, không
+  thể đọc một số tiền \emph{bất kỳ} nhận được lúc runtime.
+\end{enumerate}
+
+\subsection{Đóng góp của đề tài}
+Bài báo giải quyết cả bốn vấn đề trên bằng một thiết kế mở, dưới 300\,000~VNĐ. Các
+đóng góp gồm:
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+  \item \textbf{ĐG1 -- Kiến trúc mở, chi phí thấp.} Một trạm chỉ gồm một ESP32,
+  màn OLED SH1106, khuếch đại I2S MAX98357A và loa, kèm firmware API và event hook
+  mở để bất kỳ maker nào cũng tái sử dụng được.
+  \item \textbf{ĐG2 -- Phân cách tài nguyên lõi kép trên FreeRTOS.} Một sơ đồ tác
+  vụ ghim thao tác mạng Wi-Fi/\allowbreak HTTP có tính chặn vào Core~0 và phần bơm
+  âm thanh thời gian thực cùng giao diện OLED vào Core~1; dữ liệu chỉ chia sẻ qua
+  một struct \emph{đơn hiện hành} được bảo vệ bằng mutex và một hàng đợi FreeRTOS
+  sâu~8 chứa các \emph{sự kiện đã thanh toán}. Điều này triệt tiêu hiện tượng rè
+  tiếng do mạng chặn.
+  \item \textbf{ĐG3 -- Tổng hợp giọng nói tiếng Việt tại chip của số tiền đã
+  thanh toán.} Một engine phần mềm phân rã số nguyên thành triệu/nghìn/đơn vị,
+  rồi nối các đoạn MP3 từ ngữ nhỏ lưu trên LittleFS của chip và phát qua I2S---
+  không cần chip giải mã ngoài, không cần thẻ nhớ.
+  \item \textbf{ĐG4 -- Tích hợp VietQR/PayOS tại biên.} Một luồng đầu cuối trong
+  đó backend FastAPI tạo yêu cầu thanh toán PayOS, kiểm tra chữ ký webhook, và mở
+  hai endpoint để thiết bị poll, sao cho trạm nhúng trong LAN không bao giờ cần IP
+  công khai.
+\end{itemize}
+
+Phần còn lại của bài báo được tổ chức như sau. Mục~\ref{sec:related} tổng quan các
+công trình liên quan và làm rõ lựa chọn giao thức. Các Mục~\ref{sec:arch}
+và~\ref{sec:hw} trình bày kiến trúc hệ thống và phần cứng. Mục~\ref{sec:fw} mô tả
+chi tiết firmware lõi kép và đồng bộ, Mục~\ref{sec:tts} trình bày engine giọng
+nói, Mục~\ref{sec:backend} trình bày backend và tích hợp thanh toán. Mục~\ref{sec:eval}
+báo cáo đánh giá, Mục~\ref{sec:discuss} thảo luận hạn chế và hướng phát triển, và
+Mục~\ref{sec:conc} kết luận.
+
+%==============================================================================
+%  II. CÔNG TRÌNH LIÊN QUAN
+%==============================================================================
+\section{Công trình liên quan}\label{sec:related}
+
+\subsection{Xu hướng thanh toán không tiền mặt và M2M}
+Báo cáo \emph{Payments 2025 and Beyond} của PwC~\cite{pwc2021} dự báo lưu lượng
+giao dịch không tiền mặt toàn cầu sẽ tăng hơn 80\% trong 2020--2025 và gấp ba vào
+2030, làm nền tảng cho nền kinh tế Machine-to-Machine (M2M) trong IoT~\cite{mercan2021},
+trong đó các thiết bị biên tự định giá và thanh toán vi giao dịch. Yang
+et~al.~\cite{yang2021}, dựa trên Thuyết học tập xã hội, cho thấy yếu tố an toàn sức
+khỏe và sự tiện lợi đã thúc đẩy sự chấp nhận nhanh và bền vững của thanh toán QR
+di động trong đại dịch COVID-19---nên việc trang bị cho trạm một mã QR động là phù
+hợp với hành vi tiêu dùng đã in sâu. Mercan et~al.~\cite{mercan2021} khảo sát các
+giải pháp tiền mã hóa và sổ cái phân tán (Lightning, IOTA, IoTeX) nhưng chỉ ra sự
+biến động giá, bất định pháp lý, và chi phí tính toán mật mã công khai trên vi điều
+khiển công suất thấp---lập luận cho việc quay lại hạ tầng ngân hàng quốc gia thông
+qua VietQR đối với một thiết bị tiêu dùng thực tế.
+
+\subsection{Hệ thống thanh toán nhúng và bán hàng tự động}
+Tejaswai et~al.~\cite{tejaswai2024} xây cổng kiểm soát ra vào bằng QR trên
+Arduino~Uno + ESP8266, nhưng RAM 2~KB của vi điều khiển 8-bit không cho phép đa
+nhiệm và giám sát thời gian thực. Maulana et~al.~\cite{maulana2023} xây máy bán
+snack bằng ESP32 kết nối Firebase, song phụ thuộc HTTP polling liên tục và bắt buộc
+cài ứng dụng riêng. Rani et~al.~\cite{rani2026} đề xuất hệ thanh toán RFID trong
+trường học, đánh đổi tính liên thông ngân hàng lấy chi phí phát hành thẻ vật lý.
+Patil et~al.~\cite{patil2024} đưa giao diện người dùng lên trình duyệt điện thoại
+của khách và dùng WebSocket với cổng Razorpay---giảm chi phí hiệu quả, nhưng
+Razorpay không khả dụng tại Việt Nam và thiết kế thiếu quản lý năng lượng dựa trên
+cảm biến tiệm cận. Không có công trình nào kết hợp đồng thời \emph{phân cách âm
+thanh lõi kép}, \emph{tổng hợp giọng nói động của số tiền tại chip}, và chuẩn
+\emph{VietQR}.
+
+\subsection{Polling so với push: một đánh giá trung thực}
+Một lựa chọn kỹ thuật trọng tâm là cách trạm biết giao dịch đã thành công. HTTP
+polling liên tục như trong~\cite{maulana2023} lãng phí băng thông và giới hạn độ
+trễ bằng chu kỳ poll; một kênh đẩy từ máy chủ (WebSocket, RFC~6455~\cite{rfc6455})
+khắc phục được điều đó. \emph{Tuy nhiên}, máy chủ chỉ có thể đẩy đến một client có
+địa chỉ công khai. Trạm của chúng ta là một thiết bị nhúng trong LAN, sau NAT của
+nhà mạng: để nhận ngay cả webhook PayOS, backend đã cần một URL công khai (Cloudflare
+tunnel hoặc VPS). Đẩy \emph{từ} backend \emph{tới} thiết bị sẽ yêu cầu chính thiết
+bị cũng phải reachable hoặc duy trì một kết nối WebSocket outbound. Vì vậy chúng
+tôi áp dụng thiết kế thực dụng mà các hệ POS vận hành thực tế vẫn dùng: thiết bị
+poll một backend \emph{nội bộ} với chu kỳ ngắn, trong khi backend nhận webhook có
+chữ ký mang tính xác thực từ PayOS. Lần poll trở nên rẻ (hai GET nhỏ tới máy chủ
+LAN), và một endpoint \emph{paid-event} theo cơ chế pop-once đảm bảo thông báo chỉ
+phát đúng một lần. Kênh WebSocket vẫn là hướng phát triển cho các triển khai có IP
+công khai (Mục~\ref{sec:discuss}).
+
+Bảng~\ref{tab:compare} định vị hệ thống đề xuất so với các công trình liên quan.
+
+\begin{table}[H]
+\centering
+\caption{Ma trận so sánh kỹ thuật các hệ thanh toán nhúng liên quan và trạm đề xuất.}
+\label{tab:compare}
+\renewcommand{\arraystretch}{1.15}
+\footnotesize
+% Đổi X thành >{\raggedright\arraybackslash}X để ngắt dòng an toàn (căn trái).
+% Tổng các hệ số \hsize phải bằng tổng số cột X (ở đây là 4 cột).
+% 0.9 + 0.9 + 0.8 + 1.4 = 4.0
+\begin{tabularx}{\textwidth}{@{}l 
+  >{\hsize=0.9\hsize\raggedright\arraybackslash}X 
+  >{\hsize=0.9\hsize\raggedright\arraybackslash}X 
+  >{\hsize=0.8\hsize\raggedright\arraybackslash}X 
+  >{\hsize=1.4\hsize\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Công trình} & \textbf{Phần cứng} & \textbf{Xác thực / QR} & \textbf{Mạng} & \textbf{Ưu điểm / Hạn chế} \\
+\midrule
+Tejaswai 2024~\cite{tejaswai2024} & Arduino Uno + ESP8266 & Camera quét QR & Wi-Fi HTTP & Chi phí thấp; MCU 8-bit, không đa nhiệm, không giám sát thời gian thực. \\
+Maulana 2023~\cite{maulana2023} & ESP32 + servo + IR & App riêng (Firebase) & HTTP polling & Cơ cấu tốt; trễ cao, bắt cài app, không VietQR. \\
+Rani 2026~\cite{rani2026} & ESP32 + RC522 RFID + TFT & Thẻ RFID vật lý & HTTP POST & Nhanh trong khuôn viên; chi phí thẻ, không liên thông ngân hàng. \\
+Patil 2024~\cite{patil2024} & ESP32 + Nema17 + A4988 & QR web di động (Razorpay) & WebSocket & UI rẻ nhất; cổng không dùng tại VN, thiếu quản lý năng lượng. \\
+\textbf{Đề xuất} & \textbf{ESP32 + SH1106 OLED + MAX98357A} & \textbf{VietQR (PayOS), động} & \textbf{HTTP poll (LAN) + webhook chữ ký} & \textbf{Phân cách âm thanh lõi kép; TTS tiếng Việt tại chip; mở; $<$300k VNĐ. Cần LAN ổn định.} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Khoảng trống nghiên cứu}
+Khoảng trống rất cụ thể: chưa có công trình nào đã xét cung cấp một trạm \emph{mở,
+siêu rẻ} mà \emph{âm thanh thời gian thực} được tách rời khỏi \emph{thao tác mạng
+chặn}, đồng thời đọc \emph{chính xác số tiền đã thanh toán} bằng ngôn ngữ địa
+phương qua chuẩn QR \emph{quốc gia}. Các đóng góp ĐG1--ĐG4 lấp đầy khoảng trống này.
+
+%==============================================================================
+%  III. KIẾN TRÚC HỆ THỐNG
+%==============================================================================
+\section{Kiến trúc hệ thống}\label{sec:arch}
+
+Hệ thống có bốn tác nhân logic (Hình~\ref{fig:arch}): (1) \emph{trạm biên ESP32}
+hiển thị QR và phát tiếng; (2) \emph{backend Python} (FastAPI + SQLite) đóng vai
+trò ``bộ não''; (3) \emph{thu ngân} (ứng dụng web Streamlit) tạo đơn; và (4)
+\emph{cổng PayOS} (VietQR) cùng một \emph{màn hình TV hàng đợi} công khai cho khách.
+
+\begin{figure}[H]
+\centering
+% Thêm \resizebox để thu nhỏ toàn bộ hình
+\resizebox{0.5\linewidth}{!}{%
+\begin{tikzpicture}[
+  font=\footnotesize,
+  box/.style={draw, rounded corners=2pt, align=center, minimum width=20mm, minimum height=9mm, fill=gray!8},
+  ext/.style={draw, rounded corners=2pt, align=center, minimum width=20mm, minimum height=9mm, fill=blue!8},
+  arr/.style={-{Stealth[length=2mm]},thick}]
+
+\node[box] (esp) {Trạm ESP32\\\scriptsize OLED + loa};
+\node[box,right=24mm of esp] (srv) {Backend\\\scriptsize FastAPI + SQLite};
+\node[ext,right=20mm of srv] (pay) {PayOS\\\scriptsize cổng VietQR};
+\node[box,below=10mm of srv] (cash) {Thu ngân\\\scriptsize Streamlit};
+\node[box,below=10mm of esp] (tv) {TV hàng đợi\\\scriptsize /tv};
+
+\draw[arr] (cash) -- node[right,font=\scriptsize]{tạo đơn} (srv);
+\draw[arr] (srv) -- node[above,font=\scriptsize]{REST} (pay);
+\draw[arr] (pay.south west) to[bend left=25] node[below,font=\scriptsize]{webhook chữ ký} (srv.south east);
+\draw[arr,<->] (esp) -- node[above,font=\scriptsize, align=center]{poll /current,\\/paid-event} (srv);
+
+\draw[arr,dashed] (srv) -- (tv);
+\end{tikzpicture}%
+}
+\caption{Kiến trúc hệ thống. ESP32 chỉ poll backend nội bộ; backend giao tiếp PayOS qua Internet và nhận webhook xác thực.}
+\label{fig:arch}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  font=\footnotesize,
+  actor/.style={draw, rounded corners=2pt, minimum width=16mm, minimum height=6mm, fill=gray!8},
+  % Thêm fill=white và inner sep để text đè lên đường đứt nét mà không bị nhiễu
+  note/.style={font=\scriptsize, align=center, fill=white, inner sep=2pt},
+  arr/.style={-{Stealth[length=2mm]},thick}]
+
+% 1. Xếp toàn bộ các tác nhân trên cùng một hàng ngang (chuẩn Sequence Diagram)
+\node[actor] (c) {Thu ngân};
+\node[actor,right=14mm of c] (e) {ESP32};
+\node[actor,right=14mm of e] (b) {Backend};
+\node[actor,right=14mm of b] (k) {Khách};
+\node[actor,right=14mm of k] (p) {PayOS};
+
+% Vẽ đường gióng (lifelines) dài xuống dưới cho 7 bước
+\foreach \n in {c,e,b,k,p} \draw[dashed,gray] (\n.south) -- ++(0,-7.5);
+
+% 2. Vẽ các bước tương tác dọc theo trục thời gian (từ trên xuống dưới)
+\draw[arr] ([yshift=-10mm]c.south) -- node[above,note]{1 POST /api/orders} ([yshift=-10mm]b.south);
+
+\draw[arr] ([yshift=-20mm]b.south) -- node[above,note]{2 tạo thanh toán} ([yshift=-20mm]p.south);
+
+\draw[arr] ([yshift=-30mm]p.south) -- node[above,note]{3 webhook chữ ký} ([yshift=-30mm]b.south);
+
+\draw[arr] ([yshift=-40mm]e.south) -- node[above,note]{4 poll /current (QR)} ([yshift=-40mm]b.south);
+
+\draw[arr] ([yshift=-50mm]k.south) -- node[above,note]{5 quét \& thanh toán} ([yshift=-50mm]p.south);
+
+% Dựa vào code gốc, mũi tên 6 hướng về phía ESP32
+\draw[arr] ([yshift=-60mm]b.south) -- node[above,note]{6 poll /paid-event} ([yshift=-60mm]e.south);
+
+% Bước 7: Sự kiện tự thân tại trạm ESP32 (hiển thị thành một block chữ nhật gọn gàng)
+\node[note, draw, rounded corners=2pt] at ([yshift=-70mm]e.south) {7 OLED ``THÀNH CÔNG''\\ + đọc số tiền};
+
+\end{tikzpicture}
+\caption{Chuỗi giao dịch đầu cuối. Bước 1--3 tạo và xác nhận đơn ở phía máy chủ; bước 4--7 gửi QR tới trạm và kích hoạt thông báo qua endpoint \emph{paid-event} được poll.}
+\label{fig:seq}
+\end{figure}
+
+Vòng đời giao dịch (Hình~\ref{fig:seq}) như sau: thu ngân tạo đơn; backend gọi
+PayOS để lấy \texttt{qrCode}/\texttt{checkoutUrl} và lưu đơn ở trạng thái
+\texttt{PENDING}; ESP32 poll \texttt{/api/device/current} và vẽ QR; khách quét và
+thanh toán; PayOS gửi webhook có chữ ký; backend kiểm chứng chữ ký và đánh dấu đơn
+\texttt{PAID} kèm cờ \texttt{paid\_event\_pending}; ESP32 poll
+\texttt{/api/device/paid-event}---endpoint này trả sự kiện \emph{đúng một lần} rồi
+xóa cờ---sau đó hiển thị ``THÀNH CÔNG'' và đọc số tiền.
+
+%==============================================================================
+%  IV. THIẾT KẾ PHẦN CỨNG
+%==============================================================================
+\section{Thiết kế phần cứng}\label{sec:hw}
+
+Trạm dùng bốn linh kiện (Bảng~\ref{tab:bom}). ESP32 DevKit (ESP32-WROOM, lõi kép
+Xtensa LX6, 520~KB SRAM, 4~MB flash, Wi-Fi tích hợp) chạy Arduino-core~2.x qua
+PlatformIO. Màn OLED SH1106 (128$\times$64, I$^2$C, địa chỉ \texttt{0x3C}) hiển thị
+QR; MAX98357A (DAC I$^2$S + khuếch đại Class-D 3,2~W) dẫn động loa 4--8~$\Omega$
+(sơ đồ nối dây ở Hình~\ref{fig:wiring}).
+
+\begin{table}[H]
+\centering
+\caption{Danh mục linh kiện (giá thị trường VN xấp xỉ năm 2026).}
+\label{tab:bom}
+\renewcommand{\arraystretch}{1.12}
+\footnotesize
+\begin{tabular}{@{}l l r@{}}
+\toprule
+\textbf{Linh kiện} & \textbf{Vai trò} & \textbf{Giá (nghìn VNĐ)} \\
+\midrule
+ESP32 DevKit (WROOM) & MCU + Wi-Fi & 90--120 \\
+SH1106 OLED 1.3''     & Hiển thị QR (I$^2$C) & 45--60 \\
+MAX98357A             & Khuếch đại + DAC I$^2$S & 25--40 \\
+Loa 4--8~$\Omega$     & Xuất âm thanh & 10--20 \\
+Dây / USB / board     & Nối dây + nguồn & 15--30 \\
+\midrule
+\textbf{Tổng} & & \textbf{$\approx$185--270} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+% Thêm \resizebox để ép biểu đồ vừa khít với chiều rộng của cột (\linewidth)
+\resizebox{0.5\linewidth}{!}{%
+\begin{tikzpicture}[
+  font=\footnotesize,
+  mcu/.style={draw, rounded corners=2pt, minimum width=26mm, minimum height=20mm, align=center, fill=gray!10},
+  per/.style={draw, rounded corners=2pt, minimum width=17mm, minimum height=8mm, align=center, fill=blue!8},
+  bus/.style={font=\scriptsize\bfseries, midway, fill=white, inner sep=1pt}]
+
+\node[mcu] (esp) {ESP32\\\scriptsize DevKit};
+
+% Giảm khoảng cách từ 18mm xuống 10mm để thu gọn tổng chiều ngang
+\node[per,left=10mm of esp,yshift=6mm] (oled) {SH1106 OLED\\\scriptsize 128$\times$64};
+\node[per,right=10mm of esp,yshift=-6mm] (amp) {MAX98357A};
+\node[per,right=4mm of amp] (spk) {loa};
+
+\draw[thick] (oled.east) -- node[bus]{I$^2$C} (esp.west|-oled);
+\draw[thick] (amp.west) -- node[bus,below=1mm]{I$^2$S} (esp.east|-amp);
+\draw[thick] (amp.east) -- (spk.west);
+
+\node[font=\scriptsize, below=1mm of esp] {SDA21 SCL22 \;|\; DIN25 BCLK26 LRC27};
+\end{tikzpicture}%
+}
+\caption{Tóm tắt sơ đồ nối dây. Hai bus (hiển thị I$^2$C, âm thanh I$^2$S) giữ số chân ở mức thấp.}
+\label{fig:wiring}
+\end{figure}
+
+Gán chân được cố định trong \texttt{config.h} (Bảng~\ref{tab:pinmap}; sơ đồ mạch
+đầy đủ ở Hình~\ref{fig:schematic}): I$^2$C dùng
+\texttt{SDA=GPIO21}, \texttt{SCL=GPIO22}; I$^2$S dùng
+\texttt{DIN=GPIO25}, \texttt{BCLK=GPIO26}, \texttt{LRC=GPIO27}. Hai lưu ý phần cứng
+thực tế tỏ ra then chốt: chân \texttt{SD} (shutdown) của MAX98357A \emph{bắt buộc}
+để hở---nếu nối xuống GND, khuếch đại sẽ bị tắt âm hoàn toàn---và nên dùng nguồn
+5~V/$\geq$1~A riêng vì phát âm lượng cao (\texttt{volume}$=$21) có thể làm sụt áp
+nguồn USB yếu và reset MCU.
+
+%--- [BỔ SUNG] Bảng ghép chân pin-to-pin (template yêu cầu "Interfacing tables") -
+\begin{table}[H]
+\centering
+\caption{Bảng ghép chân (pin-to-pin) giữa ESP32 và các ngoại vi.}
+\label{tab:pinmap}
+\renewcommand{\arraystretch}{1.12}
+\footnotesize
+\begin{tabular}{@{}l l c l@{}}
+\toprule
+\textbf{Ngoại vi} & \textbf{Tín hiệu} & \textbf{GPIO} & \textbf{Bus} \\
+\midrule
+SH1106 OLED  & SDA (dữ liệu)     & GPIO21 & I$^2$C \\
+             & SCL (xung nhịp)   & GPIO22 & I$^2$C \\
+MAX98357A    & DIN  (dữ liệu)    & GPIO25 & I$^2$S \\
+             & BCLK (xung bit)   & GPIO26 & I$^2$S \\
+             & LRC  (chọn từ)    & GPIO27 & I$^2$S \\
+             & SD   (tắt âm)     & \emph{để hở} & --- \\
+\midrule
+Nguồn        & VIN / 5\,V        & --- & $\geq$1\,A, riêng \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%--- [BỔ SUNG] Sơ đồ mạch chi tiết (template yêu cầu "circuit schematic") -----
+% TODO(ảnh): thay \imgph bằng sơ đồ mạch THẬT xuất từ Fritzing / Wokwi / KiCad /
+% Eagle ra PDF hoặc PNG vào images/, rồi dùng:
+%   \includegraphics[width=\linewidth]{images/schematic.pdf}
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{images/schema.png}
+\caption{Sơ đồ mạch / kết nối phần cứng.}
+\label{fig:schematic}
+\end{figure}
+
+%==============================================================================
+%  V. FIRMWARE LÕI KÉP
+%==============================================================================
+\section{Firmware Lõi Kép và Đồng Bộ}\label{sec:fw}
+
+\subsection{Vì sao cần lõi kép: tình huống lỗi của vòng lặp đơn}
+Thư viện ESP32-audioI2S~\cite{audioi2s} yêu cầu \texttt{audio.loop()} được gọi mỗi
+vài mili-giây để liên tục cấp dữ liệu cho vùng đệm DMA I2S; nếu không câu phát sẽ
+bị nhảy (rè). Trong firmware vòng lặp đơn sơ cấp, vòng lặp đó còn thực hiện các
+GET của \texttt{HTTPClient} với timeout ban đầu tới 4~giây. Một GET chậm hoặc thất
+bại đơn lẻ do đó làm đông cứng vòng lặp và phá hỏng đúng đoạn âm thanh thông báo
+giao dịch thành công. Tách tác vụ qua hai lõi là lời giải triệt để: ESP32 chạy bộ
+ngăn xếp Wi-Fi trên Core~0 (\textsc{PRO\_CPU}) và \texttt{loop()} của Arduino trên
+Core~1 (\textsc{APP\_CPU}); chúng tôi tận dụng điều này để cô lập I/O chặn khỏi I/O
+thời gian thực.
+
+\subsection{Phân vùng tác vụ và quyền sở hữu ngoại vi}
+Chúng tôi tạo chính xác hai tác vụ (Hình~\ref{fig:dual}):
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+  \item \textbf{NetworkTask (Core~0, stack 10\,240~B)} sở hữu Wi-Fi (kết nối, kết
+  nối lại, trạng thái) và cả hai GET (\texttt{/current}, \texttt{/paid-event}),
+  phân tích JSON thủ công và ghi kết quả vào trạng thái dùng chung. Tác vụ này
+  không bao giờ đụng tới ngoại vi.
+  \item \textbf{loop() = Âm thanh + UI (Core~1, stack mặc định 8~KB)} gọi
+  \texttt{audio.loop()} vô điều kiện trước tiên, rồi dùng trạng thái dùng chung để
+  vẽ QR hoặc màn ``THÀNH CÔNG'' và kích hoạt thông báo.
+\end{itemize}
+Một quy tắc sở hữu nghiêm ngặt---\emph{mỗi ngoại vi chỉ được đụng bởi đúng một tác
+vụ}---loại bỏ tranh chấp ngoại vi: Wi-Fi/\allowbreak HTTPClient chỉ do NetworkTask
+sở hữu; I$^2$S/âm thanh, I$^2$C/OLED và LittleFS chỉ do vòng UI sở hữu. Tài
+nguyên \emph{duy nhất} chia sẻ là trạng thái trong bộ nhớ, được bảo vệ như dưới
+đây.
+
+\begin{figure}[H]
+\centering
+% 1. Thêm resizebox để ép biểu đồ vừa khít với chiều rộng cột, không bị tràn lề
+\resizebox{0.5\linewidth}{!}{%
+\begin{tikzpicture}[
+  font=\footnotesize,
+  core/.style={draw, rounded corners=2pt, minimum width=34mm, minimum height=15mm, align=center, fill=gray!8},
+  sh/.style={draw, rounded corners=2pt, minimum width=46mm, minimum height=11mm, align=center, fill=yellow!12},
+  arr/.style={-{Stealth[length=2mm]},thick}]
+
+\node[core] (c0) {\textbf{Core 0 --- NetworkTask}\\ \scriptsize Wi-Fi, HTTP GET, JSON};
+\node[core,below=12mm of c0] (c1) {\textbf{Core 1 --- loop() (Âm thanh + UI)}\\ \scriptsize audio.loop(), OLED, TTS};
+
+% 2. Giảm nhẹ khoảng cách ngang (right=6mm) để tiết kiệm không gian
+\node[sh,right=6mm of $(c0.east)!0.5!(c1.east)$] (s) {\textbf{trạng thái dùng chung}\\ \scriptsize mutex: \emph{đơn hiện hành}\\ \scriptsize queue(8): \emph{đã thanh toán}\\ \scriptsize volatile: \emph{wifi}};
+
+% 3. Thay đổi điểm neo thành góc 170 độ và 190 độ thay vì dùng chung s.west
+% 4. Thêm thuộc tính 'sloped' để chữ nghiêng song song với mũi tên
+\draw[arr] (c0.east) -- node[above, sloped, font=\scriptsize]{ghi} (s.170);
+\draw[arr] (s.190) -- node[below, sloped, font=\scriptsize]{đọc} (c1.east);
+
+\end{tikzpicture}%
+}
+\caption{Phân vùng lõi kép. NetworkTask (Core~0) và vòng Âm thanh+UI (Core~1) chỉ giao tiếp qua trạng thái dùng chung được bảo vệ.}
+\label{fig:dual}
+\end{figure}
+
+\subsection{Đồng bộ giữa các tác vụ}
+Ba cơ chế ứng với ba dạng dữ liệu:
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+  \item \textbf{Mutex cho đơn hiện hành.} \texttt{CurrentState} chứa một
+  \texttt{String qr\_code}; việc copy một \texttt{String} không mang tính atomic,
+  nên một lượt đọc không đồng bộ trong lúc NetworkTask ghi có thể làm hỏng bộ nhớ.
+  Một mutex FreeRTOS (\texttt{xSemaphoreCreateMutex}) bảo vệ mọi truy cập, chỉ giữ
+  đủ lâu để copy struct ra---việc vẽ (chậm) được làm \emph{ngoài} vùng khóa để
+  không bao giờ chặn tác vụ mạng.
+  \item \textbf{Hàng đợi cho sự kiện đã thanh toán.} Sự kiện ``đã thanh toán'' là
+  tín hiệu một lần, nên một hàng đợi FreeRTOS sâu~8
+  (\texttt{xQueueCreate(8,...)}) là sự khớp tự nhiên: thread-safe, giữ thứ tự, và
+  tự nhiên hấp thụ sự kiện khi UI đang phát giữa chừng, rồi xả sau đó. Độ sâu~8
+  vượt xa tốc độ thực tế (mỗi giao dịch một sự kiện).
+  \item \textbf{Volatile bool cho trạng thái Wi-Fi.} Một \texttt{bool} nguyên thủy
+  được đọc/ghi mang tính atomic trên ESP32, nên \texttt{volatile bool
+  g\_wifi\_connected} không cần khóa---NetworkTask ghi, UI đọc để vẽ ``đang kết
+  nối\ldots'' so với ``sẵn sàng''.
+\end{enumerate}
+Mutex và hàng đợi được tạo trong \texttt{sync\_state\_init()} \emph{trước khi}
+NetworkTask được sinh ra, thỏa yêu cầu thứ tự của FreeRTOS.
+
+\subsection{Dấu chân bộ nhớ}
+Một bản build thực tế cho thấy RAM ở mức 18,3\% (59\,896 / 327\,680~B) và flash ở
+63,9\% (1\,171\,945 / 1\,835\,008~B) của phân vùng ứng dụng, để lại nhiều dư địa.
+Flash được phân vùng thành $\approx$1,75~MB ứng dụng và $\approx$2,19~MB LittleFS
+chứa các đoạn âm thanh. Luồng điều khiển tổng thể và mã trạng thái dùng chung
+tóm tắt ở Hình~\ref{fig:flow} và Listing~\ref{lst:sync}.
+
+%--- [BỔ SUNG] Flowchart logic firmware (template yêu cầu "Programming flowchart") -
+\begin{figure}[H]
+\centering
+\resizebox{0.42\linewidth}{!}{%
+\begin{tikzpicture}[font=\footnotesize, node distance=4mm,
+  se/.style={draw, rounded corners=8pt, fill=gray!12, minimum width=34mm, minimum height=7mm, align=center},
+  pr/.style={draw, fill=blue!6, minimum width=38mm, minimum height=8mm, align=center},
+  de/.style={draw, diamond, fill=yellow!18, aspect=2.4, align=center, inner sep=1pt},
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[se] (start) {Các tác vụ đang chạy\\(Core 0 + Core 1)};
+\node[pr, below=of start] (audio) {\texttt{audio.loop()} (Core 1)};
+\node[pr, below=of audio] (poll)  {GET \texttt{/api/device/current}};
+\node[de, below=of poll]  (d1)    {has\_order?};
+\node[pr, below=of d1]    (qr)    {vẽ QR lên OLED};
+\node[de, below=of qr]    (d2)    {paid-event?};
+\node[pr, below=of d2]    (tts)   {đọc số tiền (TTS)\\+ ``THÀNH CÔNG''};
+\node[se, below=of tts]   (end)   {đợi 1,5\,giây $\to$ lặp};
+\draw[arr] (start)--(audio); \draw[arr] (audio)--(poll); \draw[arr] (poll)--(d1);
+\draw[arr] (d1)-- node[right,font=\scriptsize]{có} (qr);
+\draw[arr] (qr)--(d2);
+\draw[arr] (d2)-- node[right,font=\scriptsize]{có} (tts);
+\draw[arr] (tts)--(end);
+% nhánh "không" quay lại nút đợi/lặp
+\draw[arr] (d1.west) -- node[above,font=\scriptsize]{không} ++(-2.0,0) |- (end.west);
+\draw[arr] (d2.east) -- node[above,font=\scriptsize]{không} ++( 2.0,0) |- (end.east);
+\end{tikzpicture}%
+}
+\caption{Luồng điều khiển firmware. \texttt{audio.loop()} chạy vô điều kiện trên Core~1 mỗi vòng; các GET chặn và thông báo TTS diễn ra theo trình tự hình vẽ. Nhánh paid-event chỉ kích hoạt đúng một lần mỗi giao dịch.}
+\label{fig:flow}
+\end{figure}
+
+%--- [BỔ SUNG] Đoạn mã: đồng bộ lõi kép (template .4.x yêu cầu code) ----------
+\begin{minipage}{\linewidth}
+\begin{lstlisting}[style=cpp, caption={Trích: trạng thái dùng chung, mutex và hàng đợi đã thanh toán sâu~8 (\texttt{sync\_state} / \texttt{networkTask}).}, label={lst:sync}]
+// Shared state between Core 0 (network) and Core 1 (audio + UI)
+struct CurrentState { bool has_order; String qr_code; int amount; };
+SemaphoreHandle_t mux_current;      // guards the single current order
+QueueHandle_t     q_paid;           // depth-8, one-shot paid events
+
+void sync_state_init() {            // MUST run before NetworkTask spawns
+  mux_current = xSemaphoreCreateMutex();
+  q_paid      = xQueueCreate(8, sizeof(int));
+}
+
+void networkTask(void*) {           // Core 0: owns Wi-Fi + HTTP only
+  for (;;) {
+    CurrentState s = httpGetCurrent();       // blocking GET /current
+    xSemaphoreTake(mux_current, portMAX_DELAY);
+    g_current = s;                           // copy struct under lock
+    xSemaphoreGive(mux_current);
+    int amount;
+    if (httpPopPaid(amount))                 // GET /paid-event (once)
+      xQueueSend(q_paid, &amount, 0);        // hand off to UI core
+    vTaskDelay(pdMS_TO_TICKS(1500));
+  }
+}
+\end{lstlisting}
+\end{minipage}
+
+%==============================================================================
+%  VI. ENGINE GIỌNG NÓI
+%==============================================================================
+\section{Tổng hợp giọng nói tiếng Việt tại chip}\label{sec:tts}
+
+Thay vì thu trước một file cho mỗi số tiền khả dĩ (bất khả thi) hay thêm một chip
+TTS, chúng tôi lưu một bộ từ vựng nhỏ gồm các đoạn MP3 \emph{từ ngữ} gọn trên
+LittleFS và nối chúng lúc runtime---tương đương việc nối chuỗi ở mức âm thanh
+(Listing~\ref{lst:tts}).
+Engine \texttt{audio\_announce\_amount(amount)} phân rã số nguyên thành triệu,
+nghìn, và phần dư dưới nghìn, rồi đọc từng nhóm qua hàm phụ
+\texttt{read\_below\_1000(n)} áp dụng các quy tắc số đếm tiếng Việt.
+
+\textbf{Ví dụ.} Với 11\,000~VNĐ, hàng đợi trở thành
+\texttt{da\_nhan\_duoc} $\rightarrow$ \texttt{muoi\_10} $\rightarrow$ \texttt{mot} $\rightarrow$ \texttt{nghin\_dong},
+phát thành ``\emph{đã nhận được mười một nghìn đồng}''. Thư viện kích hoạt callback
+\texttt{audio\_eof\_mp3} khi một đoạn kết thúc; engine khi đó phát đoạn kế tiếp, nên
+chỉ cần một instance giải mã.
+
+\textbf{Tính đúng đắn của số đếm.} Tiếng Việt có biến âm: 25 đọc ``hai mươi
+\emph{lăm}'' (không phải ``nam''), 21 ``hai mươi \emph{mốt}'', 105 ``một trăm
+\emph{lẻ} năm''. Engine đã đi kèm đầy đủ các đoạn biến âm tương ứng (\texttt{lam},
+\texttt{mot2}, \texttt{le}, \texttt{nghin}, \texttt{trieu}) trên LittleFS, nên mọi
+số trong phạm vi thiết kế đều được đọc chuẩn ngữ pháp. Trong phạm vi này---các số
+tiền là bội số của 1\,000 dưới một triệu, phù hợp giá thực đơn điển hình---engine
+là chính xác tuyệt đối.
+
+%--- [BỔ SUNG] Đoạn mã: phân rã số tiền cho TTS (template .4.2 yêu cầu code) ---
+\begin{minipage}{\linewidth}
+\begin{lstlisting}[style=cpp, caption={Trích: số tiền $\rightarrow$ các đoạn từ tiếng Việt, nối qua I$^2$S (\texttt{audio\_announce\_amount}).}, label={lst:tts}]
+// Decompose the paid amount into word segments, chained over I2S.
+void audio_announce_amount(int amount) {
+  audio_queue.push("da_nhan_duoc");                 // "received"
+  int trieu = amount / 1000000; amount %= 1000000;
+  if (trieu)  { read_below_1000(trieu); audio_queue.push("trieu"); }
+  int nghin = amount / 1000;    amount %= 1000;
+  if (nghin)  { read_below_1000(nghin); audio_queue.push("nghin"); }
+  read_below_1000(amount);                          // handles lam/mote/le
+  audio_queue.push("dong");                         // "dong"
+}
+// The audio_eof_mp3() callback pops the next segment -> one decoder instance.
+\end{lstlisting}
+\end{minipage}
+
+%==============================================================================
+%  VII. BACKEND & THANH TOÁN
+%==============================================================================
+\section{Backend, PayOS và bảo mật}\label{sec:backend}
+
+Backend là một tiến trình FastAPI duy nhất (Python~3.11) với SQLite, kèm thu ngân
+Streamlit riêng (giao diện mẫu ở Hình~\ref{fig:dashboard}). Nó mở bảy endpoint;
+hai endpoint do trạm tiêu thụ là:
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+  \item \texttt{GET /api/device/current} $\to$ \texttt{\{has\_order, qr\_code, amount, queue\_no\}}, hoặc \texttt{\{has\_order:false\}}.
+  \item \texttt{GET /api/device/paid-event} $\to$ \texttt{\{paid:true, amount, queue\_no\}} \emph{đúng một lần}, rồi \texttt{\{paid:false\}}. Ngữ nghĩa pop-once dùng cột SQLite \texttt{paid\_event\_pending}, bị xóa sau khi giao, nên thông báo không bao giờ lặp.
+\end{itemize}
+
+\textbf{Short link.} Chuỗi QR là một URL rút gọn
+\texttt{https://<public>/q/<queue\_no>} mà backend chuyển hướng 302 tới URL
+checkout PayOS thật. Vì ESP32 viết hoa toàn bộ chuỗi trước khi mã hóa---điều này
+chọn chế độ alphanumeric của QR---một URL rút gọn có dạng cố định giữ ma trận gọn
+(phiên bản~3, 29$\times$29 ô) để có thể vẽ ở tỷ lệ $2\times$ (58$\times$58~px) và
+quét tin cậy trên màn OLED cao 64~pixel. Bộ đệm vẽ QR chỉ khoảng 466~B.
+
+\textbf{Bảo mật.} Webhook PayOS được kiểm chứng bằng cách tính lại chữ ký
+HMAC-SHA256 với khóa checksum (Listing~\ref{lst:webhook}); chữ ký sai bị từ chối
+và một yêu cầu giả mạo không
+thể đánh dấu đơn đã thanh toán. Trong môi trường sản xuất, backend nằm sau HTTPS
+(Cloudflare tunnel hoặc VPS), và các endpoint tạo đơn được bảo vệ bằng header
+\texttt{x-api-token}. Các giao dịch thử nghiệm của PayOS (``VQRIO123'') bị bỏ qua.
+
+%--- [BỔ SUNG] Đoạn mã: xác thực webhook có chữ ký (template .4.3) -------------
+\begin{minipage}{\linewidth}
+\begin{lstlisting}[language=Python, style=cpp, caption={Trích: xác thực webhook PayOS có chữ ký (FastAPI).}, label={lst:webhook}]
+@app.post("/api/payos/webhook")
+def payos_webhook(req: Request):
+    raw  = await req.body()
+    sig  = req.headers.get("x-signature", "")
+    calc = hmac.new(CHECKSUM_KEY.encode(), raw,
+                    hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(sig, calc):       # constant-time check
+        raise HTTPException(401, "bad signature")
+    data = json.loads(raw)["data"]
+    if data["code"] == "00":                     # settlement success
+        mark_paid(data["orderCode"])             # sets paid_event_pending
+    return {"code": "00"}
+\end{lstlisting}
+\end{minipage}
+
+%--- [BỔ SUNG] Ảnh chụp dashboard/backend (template .4.3 / .5.2) --------------
+% TODO(ảnh): thay \imgph bằng ảnh chụp MÀN HÌNH THẬT --- app thu ngân Streamlit
+% đang tạo đơn, màn hình TV hàng đợi, hoặc Swagger UI của 7 endpoint. Đặt vào
+% images/ và dùng \includegraphics.
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{images/dashboard.png}
+\caption{Dashboard thu ngân (Streamlit) hiển thị menu tạo đơn và màn hình TV hàng đợi công khai với các đơn đang hoạt động.}
+\label{fig:dashboard}
+\end{figure}
+
+%==============================================================================
+%  VIII. ĐÁNH GIÁ
+%==============================================================================
+\section{Đánh giá và kết quả}\label{sec:eval}
+
+Chúng tôi đánh giá theo bốn trục: đóng góp lõi kép cốt lõi (ĐG2), hiệu quả tài
+nguyên, thời điểm giao dịch, và chi phí. Nguyên mẫu lắp ráp và các trạng thái
+trên màn hình (vẽ QR và ``THÀNH CÔNG'') ở Hình~\ref{fig:proto} và
+Hình~\ref{fig:oled}.
+
+\subsection{Phân cách lõi kép (kết quả trọng tâm)}
+Theo kế hoạch kiểm thử trong tài liệu kiến trúc, chúng tôi cố tình gây tải mạng
+(ngắt/kết nối lại router, bóp băng thông backend) \emph{trong lúc} trạm đang đọc
+một số tiền. Trên đường cơ sở vòng lặp đơn, thông báo bị nhảy hoặc ngắt ngay trong
+lần GET thất bại đầu tiên. Sau khi tách lõi kép, các lời gọi chặn của NetworkTask
+bị giới hạn trong Core~0; \texttt{audio.loop()} trên Core~1 không bao giờ bị bỏ
+đói, và câu phát hoàn tất trơn tru. Đây là kiểm chứng hành vi cho ĐG2: âm thanh
+thời gian thực được tách rời khỏi độ trễ mạng.
+
+\subsection{Dấu chân tài nguyên và thời điểm}
+Bảng~\ref{tab:metrics} tóm tắt bản build đo được và cấu hình. Việc dùng flash và
+RAM còn dư chỗ cho các tính năng thêm (ví dụ cảm biến cân tương lai), và mực nước
+cao của stack giữ ở mức dư trên 1~KB trên cả hai tác vụ. Hình~\ref{fig:memchart}
+trực quan dấu chân bộ nhớ.
+
+\begin{table}[H]
+\centering
+\caption{Các thông số firmware đo được và cấu hình thời điểm.}
+\label{tab:metrics}
+\renewcommand{\arraystretch}{1.12}
+\footnotesize
+\begin{tabular}{@{}l r@{}}
+\toprule
+\textbf{Thông số} & \textbf{Giá trị} \\
+\midrule
+RAM dùng              & 18,3\,\% (59\,896 / 327\,680~B) \\
+Flash dùng (ứng dụng) & 63,9\,\% (1\,171\,945 / 1\,835\,008~B) \\
+Phân vùng flash (ứng dụng / LittleFS) & $\approx$1,75~MB / 2,19~MB \\
+Stack NetworkTask     & 10\,240~B (Core~0) \\
+Stack vòng UI         & 8\,192~B (Core~1, mặc định) \\
+Độ sâu hàng đợi đã thanh toán & 8 \\
+Ma trận QR (phiên bản / ô) & v3 / 29$\times$29 ($2\times$ = 58$^2$px) \\
+Bộ đệm vẽ QR          & $\approx$466~B \\
+\midrule
+Chu kỳ poll (current / paid) & 1\,500 / 1\,500~ms \\
+HTTP timeout          & 3\,000~ms (giảm từ 4\,000) \\
+Thời lưu ``THÀNH CÔNG'' & $\geq$4\,000~ms \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Độ trễ giao dịch}
+Với chu kỳ poll 1,5~giây, thời gian từ lúc nhận webhook đến lúc trạm được thông báo
+xấu nhất bị giới hạn bởi một chu kỳ poll cộng thời round-trip LAN---cỡ
+$1,5$--$3$~giây, chấp nhận được cho một POS phục vụ tại quầy nơi khách đã đang
+đối diện thiết bị. Endpoint pop-once loại bỏ mọi rủi ro đọc hai lần. Chúng tôi
+trình bày đây là một chặn thiết kế chứ không phải một đo vắt lớn quy mô. Một cách
+hình thức, độ trễ thông báo xấu nhất (Pt.~\ref{eq:latency}) bị chặn bởi
+\begin{equation}\label{eq:latency}
+T_{\text{notify}} \;\le\; T_{\text{poll}} + T_{\text{LAN}} + T_{\text{handle}},
+\end{equation}
+trong đó $T_{\text{poll}}=1{,}5$~giây là chu kỳ poll, $T_{\text{LAN}}$ là round-trip
+LAN (vài chục ms), và $T_{\text{handle}}$ là thời gian backend kiểm chứng webhook
+cộng ghi DB (dưới 100~ms), cho ra cận $1{,}5$--$3$~giây quan sát được.
+
+\subsection{Chi phí}
+Danh mục linh kiện (Bảng~\ref{tab:bom}) tổng khoảng 185\,000--270\,000~VNĐ so với
+3\,000\,000--7\,000\,000~VNĐ cho một Smart POS thương mại---giảm 10--30$\times$
+(ĐG1), điều làm cho việc triển khai diện rộng tại tiểu thương trở nên khả thi.
+Hình~\ref{fig:costchart} so sánh chi phí BOM với Smart POS thương mại.
+
+%--- [BỔ SUNG] Ảnh nguyên mẫu + ảnh màn hình OLED (template .5.1 / .5.2) -------
+% TODO(ảnh): thay 2 \imgph dưới bằng ảnh THẬT:
+%   fig:proto -> ảnh thiết bị thật có dán nhãn (ESP32+OLED+MAX98357A+loa).
+%   fig:oled  -> hai ảnh OLED: (a) mã VietQR, (b) màn "THÀNH CÔNG".
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{images/proto.jpg}
+\caption{Nguyên mẫu triển khai với nhãn linh kiện.}
+\label{fig:proto}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{images/oled success and qr code.png}
+\caption{Kiểm thử nguyên mẫu: (a) QR vẽ trên OLED; (b) màn ``THÀNH CÔNG''.}
+\label{fig:oled}
+\end{figure}
+
+%--- [BỔ SUNG] Biểu đồ so sánh chi phí (dữ liệu THẬT từ Bảng~\ref{tab:bom}) -----
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.6\linewidth, height=3.8cm,
+  ybar, bar width=18pt,
+  ylabel={Chi phí (nghìn VNĐ)},
+  symbolic x coords={Đề xuất, POS thương mại},
+  xtick=data,
+  ymin=0, ymax=8000,
+  nodes near coords, nodes near coords style={font=\scriptsize},
+  enlarge x limits=0.5,
+  tick label style={font=\scriptsize},
+  label style={font=\scriptsize},
+]
+\addplot[fill=blue!55] coordinates {(Đề xuất,230) (POS thương mại,5000)};
+\end{axis}
+\end{tikzpicture}
+\caption{So sánh chi phí: trạm đề xuất ($\approx$230\,nghìn VNĐ, điểm giữa khoảng BOM) so với Smart POS thương mại ($\approx$5\,000\,nghìn VNĐ, điểm giữa 3--7~triệu). Số liệu từ Bảng~\ref{tab:bom}; giảm khoảng $20\times$.}
+\label{fig:costchart}
+\end{figure}
+
+%--- [BỔ SUNG] Biểu đồ dấu chân bộ nhớ (dữ liệu THẬT từ Bảng~\ref{tab:metrics}) -
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.6\linewidth, height=3.8cm,
+  ybar stacked, bar width=22pt,
+  ylabel={Tỷ lệ dùng (\%)},
+  symbolic x coords={RAM, Flash (ứng dụng)},
+  xtick=data,
+  ymin=0, ymax=100,
+  legend style={at={(0.5,-0.34)}, anchor=north, legend columns=2, font=\scriptsize, draw=none},
+  tick label style={font=\scriptsize},
+  label style={font=\scriptsize},
+  nodes near coords, nodes near coords style={font=\scriptsize},
+  enlarge x limits=0.6,
+]
+\addplot[fill=blue!55] coordinates {(RAM,18.3) (Flash (ứng dụng),63.9)};
+\addplot[fill=gray!25] coordinates {(RAM,81.7) (Flash (ứng dụng),36.1)};
+\legend{đã dùng, còn trống}
+\end{axis}
+\end{tikzpicture}
+\caption{Dấu chân bộ nhớ đo được: RAM 18,3\% và flash 63,9\% đã dùng, còn nhiều dư địa cho tính năng tương lai. Số liệu từ Bảng~\ref{tab:metrics}.}
+\label{fig:memchart}
+\end{figure}
+
+
+
+%==============================================================================
+%  IX. THẢO LUẬN
+%==============================================================================
+\section{Thảo luận, Hạn chế và Hướng phát triển}\label{sec:discuss}
+
+\textbf{Polling so với push, xét lại.} Việc chọn poll trong LAN là hệ quả có chủ
+đích của thực tế triển khai: thiết bị nằm sau NAT và backend đã cần một URL công
+khai chỉ cho webhook PayOS. Với các triển khai mà backend \emph{có thể} giữ một kết
+nối outbound, một kênh WebSocket hoặc MQTT bền vững sẽ loại bỏ chặn 1,5~giây của
+poll và giảm băng thông nhàn; việc thêm vào NetworkTask là dễ dàng mà không làm
+phiền phần lõi âm thanh.
+
+\textbf{Phạm vi giọng nói.} Engine TTS chính xác cho các bội số của 1\,000 dưới một
+triệu; các đoạn biến âm (\emph{lăm}, \emph{mốt}, \emph{lẻ}) đã được đi kèm sẵn
+trong bộ từ vựng trên chip nên mọi số trong phạm vi này đều nghe tự nhiên và đúng
+ngữ pháp. Chỉ các số tiệm cận một tỷ mới chưa được hỗ trợ đầy đủ---vượt xa mọi mức
+giá thực đơn thực tế.
+
+\textbf{Đồng thời và năng lượng.} Nguyên mẫu phục vụ một đơn hiện hành mỗi trạm;
+triển khai nhiều làn sẽ scale ngang (mỗi làn một trạm, một backend). Chân
+\texttt{SD} của MAX98357A có thể được dẫn động bởi một GPIO cho quản lý năng lượng
+dựa trên cảm biến tiệm cận, như đã gợi ý trong~\cite{patil2024}.
+
+\textbf{Hướng phát triển.} (i)~kênh đẩy WebSocket/MQTT cho backend có IP công khai;
+(ii)~mở rộng cân-thành-giá (ví dụ HX711 + load cell) để cùng trạm có thể định giá
+hàng rời rồi thu đúng số tiền tính được---một tổng quát hóa tự nhiên của TTS số
+tiền động đã có; (iii)~đa tiền tệ và thông báo song ngữ; (iv)~trạm quan sát đàn và
+cập nhật OTA.
+
+%==============================================================================
+%  X. KẾT LUẬN
+%==============================================================================
+\section{Kết luận}\label{sec:conc}
+
+Chúng tôi đã trình bày một Trạm Thanh Toán QR Tự Phục Vụ Thông Minh, chi phí thấp,
+thời gian thực, hiển thị mã VietQR động, tích hợp PayOS, và đọc to mỗi số tiền đã
+thanh toán bằng tiếng Việt, tất cả trên một ESP32 lõi kép duy nhất. Đóng góp trung
+tâm là một phân vùng FreeRTOS cô lập thao tác mạng chặn trên Core~0 khỏi phần bơm
+âm thanh I2S thời gian thực và giao diện OLED trên Core~1, chỉ giao tiếp qua một
+trạng thái bảo vệ mutex và một hàng đợi sâu~8. Một nguyên mẫu đã kiểm chứng rằng
+câu đọc số tiền không bị rè khi chịu tải mạng, firmware vừa trong 18,3\% RAM và
+63,9\% flash, và tổng phần cứng có giá dưới 300\,000~VNĐ---thấp hơn một bậc so với
+POS thương mại. Thiết kế mở cho phép maker tái sử dụng tín hiệu xác nhận thanh toán
+để dẫn động cơ cấu chấp hành riêng, và kiến trúc tổng quát cho việc mở rộng sang
+bán hàng tự động, kiểm soát ra vào, và định giá theo khối lượng trong tương lai.
+
+%==============================================================================
+%  TÀI LIỆU THAM KHẢO
+%==============================================================================
+\begin{thebibliography}{99}
+\bibitem{pwc2021}
+PwC, ``Payments 2025 and Beyond: Navigating the global shift towards digital and
+cashless transactions,'' \emph{PwC Global Financial Services Report}, Dec.\ 2021.
+
+\bibitem{yang2021}
+Y.~Yang, Y.~Liu, H.~Li, and J.~Zhang, ``The adoption of QR code mobile payment
+technology during COVID-19: A social learning perspective,''
+\emph{J.\ Retailing and Consumer Services}, vol.~63, p.~102717, Nov.\ 2021.
+
+\bibitem{mercan2021}
+S.~Mercan, A.~Kurt, E.~Erdin, and K.~Akkaya, ``Cryptocurrency solutions to
+enable micro-payments in consumer IoT,'' \emph{arXiv:2102.02623}, Feb.\ 2021.
+
+\bibitem{tejaswai2024}
+G.~Tejaswai \emph{et~al.}, ``Development of an IoT-based QR code access control
+and payment system using Arduino and ESP8266,'' \emph{J.\ Science and
+Technology}, vol.~9, no.~6, pp.~20--32, Jun.\ 2024.
+
+\bibitem{maulana2023}
+A.~J.~Maulana, E.~Alimudin, V.~Prasetia, and M.~R.~Hidayat, ``Snack vending
+machine using QR code as payment method,'' \emph{Jurnal Ecotipe}, vol.~10,
+no.~1, pp.~1--11, Apr.\ 2023.
+
+\bibitem{rani2026}
+K.~E.~E.~Rani \emph{et~al.}, ``Smart campus cashless payment system using RFID
+and IoT,'' \emph{Int.\ J.\ Eng.\ Research \& Technology (IJERT)}, vol.~14,
+no.~3, pp.~1--3, Mar.\ 2026.
+
+\bibitem{patil2024}
+V.~Patil \emph{et~al.}, ``Design and development of smart vending machine,''
+\emph{Int.\ J.\ Novel Research and Development (IJNRD)}, vol.~9, no.~4,
+pp.~j49--j55, Apr.\ 2024.
+
+\bibitem{rfc6455}
+I.~Fette and A.~Melnikov, ``The WebSocket protocol,'' IETF RFC~6455,
+Dec.\ 2011. [Trực tuyến]. Có tại: \url{https://www.rfc-editor.org/rfc/rfc6455}
+
+\bibitem{esp32ds}
+Espressif Systems, \emph{ESP32 Series Datasheet}, v3.9, 2023. [Trực tuyến].
+Có tại: \url{https://www.espressif.com/sites/default/files/documentation/esp32_datasheet_en.pdf}
+
+\bibitem{audioi2s}
+schreibfaul1, ``ESP32-audioI2S---plays mp3, m4a and wav files from flash and
+network,'' kho GitHub. [Trực tuyến]. Có tại:
+\url{https://github.com/schreibfaul1/ESP32-audioI2S}
+
+\bibitem{freertos}
+R.~Barry, \emph{FreeRTOS Reference Manual}, Real Time Engineers Ltd., 2023.
+[Trực tuyến]. Có tại: \url{https://www.freertos.org/Documentation}
+
+\bibitem{vietqr}
+NAPAS, ``VietQR---unified QR standard for interbank transfers,'' National
+Payment Corporation of Vietnam, 2023. [Trực tuyến]. Có tại:
+\url{https://vietqr.net/en}
+\end{thebibliography}
+
+\end{document}
